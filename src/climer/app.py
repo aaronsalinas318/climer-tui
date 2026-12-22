@@ -37,6 +37,7 @@ class TimerState(Enum):
 
     IDLE = "idle"
     INSPECTION = "inspection"
+    READY = "ready"
     RUNNING = "running"
 
 
@@ -101,6 +102,7 @@ class ClimerApp(App[None]):
 
     BINDINGS = [
         Binding("space", "toggle_timer", "Iniciar/Parar", priority=False),
+        Binding("space_release", "release_space", "Soltar", show=False),
         Binding("escape", "cancel_timer", "Cancelar", show=False),
         Binding("p", "toggle_plus_two", "+2"),
         Binding("d", "toggle_dnf", "DNF"),
@@ -121,11 +123,17 @@ class ClimerApp(App[None]):
     ]
 
     _SIZE_CLASSES = ("size-large", "size-medium", "size-small", "size-tiny")
-    _STATE_CLASSES = ("-inspection", "-warning", "-plus-two", "-dnf", "-running")
+    _STATE_CLASSES = ("-inspection", "-ready", "-warning", "-plus-two", "-dnf", "-running")
+    # Some terminals (notably foot + Hyprland) synthesize key auto-repeat as
+    # a release immediately followed by a press. A real release is confirmed
+    # once no press follows within this grace period; the confirmed release
+    # timestamp is backdated so starting the stopwatch loses no precision.
+    _SPACE_RELEASE_GRACE = 0.08
     _STATE_COLORS: dict[str | None, str | None] = {
         None: None,
         "-running": None,
         "-inspection": "#3fb950",
+        "-ready": "#3fb950",
         "-warning": "#d29922",
         "-plus-two": "#ffaf00",
         "-dnf": "#ff5555",
@@ -156,11 +164,23 @@ class ClimerApp(App[None]):
         self.timer_state = TimerState.IDLE
         self._state_started_at = 0.0
         self._inspection_plus_two = False
+        self._space_held = False
+        self._release_timer: Timer | None = None
+        self._pending_release_at: float | None = None
+        self._ready_starts_inspection = False
         self._last_display_text = "00:00.00"
         self._tick_timer: Timer | None = None
         self.current_scramble = generate_scramble(self.scramble_length)
         self._size_tier = "size-large"
         self._cube_visible_override: bool | None = None
+
+    def get_driver_class(self):
+        """Use a Linux driver that enables terminal key-release reporting."""
+        try:
+            from climer.terminal import ClimerLinuxDriver
+        except ImportError:
+            return super().get_driver_class()
+        return ClimerLinuxDriver
 
     def _idle_status_text(self) -> str:
         if self.inspection_seconds > 0:
@@ -228,6 +248,7 @@ class ClimerApp(App[None]):
         )
 
     def on_unmount(self) -> None:
+        self._cancel_pending_release()
         if self._tick_timer is not None:
             self._tick_timer.stop()
         self.db.close()
@@ -395,9 +416,9 @@ class ClimerApp(App[None]):
     # Timer lifecycle (no busy-wait)
     # ------------------------------------------------------------------
 
-    def _start_inspection(self) -> None:
+    def _start_inspection(self, started_at: float | None = None) -> None:
         self.timer_state = TimerState.INSPECTION
-        self._state_started_at = time.perf_counter()
+        self._state_started_at = time.perf_counter() if started_at is None else started_at
         self._inspection_plus_two = False
         if self._tick_timer is not None:
             self._tick_timer.resume()
@@ -407,9 +428,9 @@ class ClimerApp(App[None]):
             status="INSPECTION • [Space] Iniciar • [Esc] Cancelar",
         )
 
-    def _start_running(self) -> None:
+    def _start_running(self, started_at: float | None = None) -> None:
         self.timer_state = TimerState.RUNNING
-        self._state_started_at = time.perf_counter()
+        self._state_started_at = time.perf_counter() if started_at is None else started_at
         if self._tick_timer is not None:
             self._tick_timer.resume()
         self._set_timer_display(
@@ -418,11 +439,30 @@ class ClimerApp(App[None]):
             status="RUNNING • [Space] Detener • [Esc] Cancelar",
         )
 
+    def _enter_ready(self, *, start_inspection: bool) -> None:
+        """Freeze the timer in green while Space is held, without timing."""
+        self.timer_state = TimerState.READY
+        self._ready_starts_inspection = start_inspection
+        self._stop_tick()
+        display = f"{self.inspection_seconds:.1f}" if start_inspection else "00:00.00"
+        status = (
+            "READY • Suelta [Space] para iniciar inspección"
+            if start_inspection
+            else "READY • Suelta [Space] para iniciar"
+        )
+        self._set_timer_display(
+            display,
+            state_class="-ready",
+            status=status,
+        )
+
     def _stop_tick(self) -> None:
         if self._tick_timer is not None:
             self._tick_timer.pause()
 
     def _on_tick(self) -> None:
+        if self.timer_state is TimerState.READY:
+            return
         elapsed = time.perf_counter() - self._state_started_at
         if self.timer_state is TimerState.INSPECTION:
             remaining = self.inspection_seconds - elapsed
@@ -495,14 +535,19 @@ class ClimerApp(App[None]):
     def action_toggle_timer(self) -> None:
         if isinstance(self.screen, (NewSessionModal, ConfirmModal)):
             return
+        if self._space_held:
+            # A press right after a release is the second half of a synthetic
+            # auto-repeat pair: keep holding instead of releasing/restarting.
+            self._cancel_pending_release()
+            return
+        self._space_held = True
         if self.timer_state is TimerState.IDLE:
-            if self.inspection_seconds > 0:
-                self._start_inspection()
-            else:
-                self._inspection_plus_two = False
-                self._start_running()
+            self._inspection_plus_two = False
+            self._enter_ready(start_inspection=self.inspection_seconds > 0)
         elif self.timer_state is TimerState.INSPECTION:
-            self._start_running()
+            self._enter_ready(start_inspection=False)
+        elif self.timer_state is TimerState.READY:
+            return
         elif self.timer_state is TimerState.RUNNING:
             elapsed = round(time.perf_counter() - self._state_started_at, 2)
             self._stop_tick()
@@ -525,6 +570,40 @@ class ClimerApp(App[None]):
             )
             self._next_scramble()
             self._refresh_solves_and_stats()
+
+    def action_release_space(self) -> None:
+        if not self._space_held or self._release_timer is not None:
+            return
+        if isinstance(self.screen, (NewSessionModal, ConfirmModal)):
+            self._space_held = False
+            return
+        self._pending_release_at = time.perf_counter()
+        self._release_timer = self.set_timer(
+            self._SPACE_RELEASE_GRACE,
+            self._finalize_space_release,
+        )
+
+    def _cancel_pending_release(self) -> None:
+        if self._release_timer is not None:
+            self._release_timer.stop()
+            self._release_timer = None
+        self._pending_release_at = None
+
+    def _finalize_space_release(self) -> None:
+        released_at = self._pending_release_at or time.perf_counter()
+        self._release_timer = None
+        self._pending_release_at = None
+        if not self._space_held:
+            return
+        self._space_held = False
+        if isinstance(self.screen, (NewSessionModal, ConfirmModal)):
+            return
+        if self.timer_state is TimerState.READY:
+            if self._ready_starts_inspection:
+                self._ready_starts_inspection = False
+                self._start_inspection(started_at=released_at)
+            else:
+                self._start_running(started_at=released_at)
 
     def action_cancel_timer(self) -> None:
         if not self._timer_is_busy():

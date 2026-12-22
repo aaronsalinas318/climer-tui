@@ -7,7 +7,13 @@ from pathlib import Path
 import pytest
 from textual.widgets import DataTable, Input, Static
 
-from climer.app import ClimerApp, TimerState, compute_size_tier, format_clock
+from climer.app import (
+    ClimerApp,
+    RainbowDigits,
+    TimerState,
+    compute_size_tier,
+    format_clock,
+)
 from climer.banner import (
     rainbow_border_line,
     render_header_metadata,
@@ -86,11 +92,25 @@ async def test_timer_flow_and_penalties(tmp_path: Path) -> None:
         assert app.timer_state is TimerState.IDLE
         initial_scramble = app.current_scramble
 
-        # Start and stop timer via space.
+        # Pressing space turns green (ready) without starting; release starts.
         await pilot.press("space")
+        assert app.timer_state is TimerState.READY
+        assert app.query_one("#timer-area").has_class("-ready")
+        assert app.query_one("#timer-digits", RainbowDigits)._accent_color == "#3fb950"
+        await pilot.press("space")  # key repeat while held is ignored
+        assert app.timer_state is TimerState.READY
+        await pilot.pause(0.05)
+        assert app.timer_state is TimerState.READY
+        await pilot.press("space_release")
+        await pilot.pause(0.12)
         assert app.timer_state is TimerState.RUNNING
         await pilot.pause(0.05)
+
+        # Stopping still happens on press; releasing afterwards must not restart.
         await pilot.press("space")
+        assert app.timer_state is TimerState.IDLE
+        await pilot.press("space_release")
+        await pilot.pause(0.12)
         assert app.timer_state is TimerState.IDLE
         assert app.current_scramble != initial_scramble
 
@@ -119,8 +139,43 @@ async def test_inspection_and_escape_cancel(tmp_path: Path) -> None:
     db_file = tmp_path / "test.db"
     app = ClimerApp(db_path=db_file, inspection_seconds=15)
     async with app.run_test(size=(100, 32)) as pilot:
+        # Holding Space freezes the inspection clock at 15 in green and
+        # records nothing, even while key-repeat events arrive.
         await pilot.press("space")
+        assert app.timer_state is TimerState.READY
+        assert app._last_display_text == "15.0"
+        assert app.query_one("#timer-area").has_class("-ready")
+        await pilot.press("space")
+        assert app.timer_state is TimerState.READY
+
+        # foot + Hyprland synthesize auto-repeat as release+press pairs.
+        # Those must not start the countdown, the stopwatch, or record solves.
+        for _ in range(5):
+            app.action_release_space()
+            app.action_toggle_timer()
+        await pilot.pause(0.1)
+        assert app.timer_state is TimerState.READY
+        assert app._last_display_text == "15.0"
+        assert app._space_held is True
+        assert app.db.get_solves(1) == []
+
+        # A real release starts the 15 -> 0 inspection countdown, not the stopwatch.
+        await pilot.press("space_release")
+        await pilot.pause(0.12)
         assert app.timer_state is TimerState.INSPECTION
+        await pilot.pause(0.2)
+        assert app._last_display_text != "15.0"
+        assert app.db.get_solves(1) == []
+
+        # Holding during inspection and releasing starts the stopwatch.
+        await pilot.press("space")
+        assert app.timer_state is TimerState.READY
+        assert app.query_one("#timer-area").has_class("-ready")
+        await pilot.press("space_release")
+        await pilot.pause(0.12)
+        assert app.timer_state is TimerState.RUNNING
+
+        # Escape cancels the stopwatch without recording a solve.
         await pilot.press("escape")
         assert app.timer_state is TimerState.IDLE
         assert app.db.get_solves(1) == []

@@ -10,6 +10,7 @@ Incluye cronómetro con inspección de 15 segundos, penalizaciones `+2`/`DNF`, e
 
 - Python `>= 3.11`
 - Terminal con soporte de color (se recomienda una fuente con glifos Unicode)
+- Para detectar la suelta de `Space`, CLImer activa el protocolo de teclado Kitty; conviene usar una terminal compatible (foot, kitty, Ghostty, WezTerm o Alacritty reciente)
 
 ## Instalación
 
@@ -55,7 +56,7 @@ climer --inspection-seconds 10 --db-path ~/climer-times.db
 
 | Tecla | Acción |
 | :--- | :--- |
-| `Space` | Iniciar / detener el cronómetro (y avanzar la inspección) |
+| `Space` | Mantener: congela el cronómetro en verde sin registrar tiempos. Soltar: inicia la cuenta regresiva de 15 a 0 o el cronómetro. Durante el cronómetro, pulsar lo detiene y guarda el tiempo |
 | `Esc` | Cancelar inspección o cronómetro en marcha |
 | `1`–`9` | Cambiar a la sesión correspondiente (o crearla si no existe) |
 | `p` | Alternar `+2` en el último tiempo |
@@ -65,6 +66,8 @@ climer --inspection-seconds 10 --db-path ~/climer-times.db
 | `n` | Crear una nueva sesión |
 | `c` | Mostrar / ocultar la vista 2D del cubo |
 | `q` | Salir |
+
+Con inspección activa (`--inspection-seconds` mayor que `0`), mantén `Space` para congelar el `15.0` en verde y suéltalo para iniciar la cuenta regresiva de 15 a 0 sin arrancar el cronómetro. Durante la cuenta regresiva, mantén `Space` de nuevo y suéltalo para arrancar el cronómetro.
 
 ## Datos y migración
 
@@ -88,6 +91,7 @@ src/climer/
 ├── cli.py          # Parser de argumentos (argparse) y punto de entrada
 ├── app.py          # Aplicación TUI principal (ClimerApp)
 ├── app.tcss        # Estilos y breakpoints responsivos
+├── terminal.py     # Driver/parser con soporte de liberación de Space
 ├── banner.py       # Logo, cabecera y decoración de la UI
 ├── modals.py       # Diálogos modales (nueva sesión / confirmación)
 ├── db.py           # Persistencia SQLite y migración de esquema legado

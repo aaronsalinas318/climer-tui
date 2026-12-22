@@ -141,8 +141,15 @@ Screen {
 
 /* Timer state colors (override rainbow during inspection / penalties) */
 #timer-area.-inspection #timer-compact,
-#timer-area.-inspection #timer-status {
+#timer-area.-inspection #timer-status,
+#timer-area.-ready #timer-compact,
+#timer-area.-ready #timer-status {
     color: #3fb950;
+}
+
+#timer-area.-ready #timer-compact,
+#timer-area.-ready #timer-status {
+    text-style: bold;
 }
 
 #timer-area.-warning #timer-compact,
