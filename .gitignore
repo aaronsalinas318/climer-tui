@@ -1,3 +1,11 @@
 resources/times.db
 *.pyc
 resources/__pycache__
+__pycache__/
+venv/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/

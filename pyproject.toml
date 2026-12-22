@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "climer"
+version = "0.2.0"
+description = "CLImer: A modern terminal twisty puzzle timer."
+readme = { file = "README", content-type = "text/plain" }
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "textual>=1.0",
+    "cubing-algs",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+]
+
+[project.scripts]
+climer = "climer.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/climer"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
