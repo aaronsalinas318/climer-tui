@@ -2,7 +2,7 @@
 
 **CLImer** es un temporizador de cubo de Rubik (y otros rompecabezas) para terminal, escrito en Python con [Textual](https://textual.textualize.io/).
 
-Incluye cronómetro con inspección de 15 segundos, penalizaciones `+2`/`DNF`, estadísticas (`ao5`, `ao12`, mejor tiempo, peor tiempo y media), sesiones múltiples, historial de tiempos, vista previa 2D del cubo tras el *scramble*, *scramble* grande en pixel-art, un cubo Rubik 3D animado en Braille/ASCII junto al logotipo y una interfaz responsiva que se adapta a terminales grandes o muy pequeñas sin cerrarse.
+Incluye cronómetro con inspección de 15 segundos, penalizaciones `+2`/`DNF`, estadísticas (`ao5`, `ao12`, mejor tiempo, peor tiempo y media), sesiones múltiples, historial de tiempos, vista previa 2D del cubo tras el *scramble*, un cubo Rubik 3D animado en Braille/ASCII junto al logotipo y una interfaz responsiva que se adapta a terminales grandes o muy pequeñas sin cerrarse.
 
 > Proyecto original de Jean-Luc Chamaa.
 
@@ -98,6 +98,5 @@ src/climer/
 ├── db.py           # Persistencia SQLite y migración de esquema legado
 ├── stats.py        # Cálculos puros de promedios y formato
 ├── scramble.py     # Generador de scrambles 3x3
-├── scramble_view.py # Render grande del scramble en pixel-art
 └── cube_view.py    # Vista 2D del cubo (cubing-algs)
 ```

@@ -210,28 +210,6 @@ async def test_hero_ascii_cube_animates_only_when_large(tmp_path: Path) -> None:
         assert app._hero_cube_yaw == paused_yaw
 
 
-async def test_large_scramble_art_and_responsive_fallback(tmp_path: Path) -> None:
-    db_file = tmp_path / "test.db"
-    app = ClimerApp(db_path=db_file, inspection_seconds=0)
-    async with app.run_test(size=(120, 40)) as pilot:
-        await pilot.pause()
-        assert app.query_one("#hero-cube").region.y >= 1
-        panel = app.query_one("#scramble-panel", Static)
-        rendered = panel.render().plain
-        lines = rendered.splitlines()
-        assert len(lines) == 6
-        assert any(char in {"█", "▀", "▄"} for char in rendered)
-        assert max(len(line) for line in lines) <= panel.region.width
-
-        await pilot.resize_terminal(80, 24)
-        await pilot.pause()
-        assert panel.render().plain == app.current_scramble
-
-        await pilot.resize_terminal(120, 40)
-        await pilot.pause()
-        assert any(char in {"█", "▀", "▄"} for char in panel.render().plain)
-
-
 async def test_toggle_cube_preview(tmp_path: Path) -> None:
     db_file = tmp_path / "test.db"
     app = ClimerApp(db_path=db_file, inspection_seconds=0)

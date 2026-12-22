@@ -89,10 +89,6 @@ Screen {
     text-style: bold;
 }
 
-#scramble-box.-scramble-no-label #scramble-label {
-    display: none;
-}
-
 #cube-panel {
     width: auto;
     height: auto;
