@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "climer"
 version = "0.2.0"
 description = "CLImer: A modern terminal twisty puzzle timer."
-readme = { file = "README", content-type = "text/plain" }
+readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = [
