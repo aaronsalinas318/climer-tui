@@ -7,8 +7,32 @@ from pathlib import Path
 import pytest
 from textual.widgets import DataTable, Input, Static
 
-from climer.app import ClimerApp, TimerState, compute_size_tier
+from climer.app import ClimerApp, TimerState, compute_size_tier, format_clock
+from climer.banner import (
+    rainbow_border_line,
+    render_header_metadata,
+    render_isometric_cube,
+    render_logo,
+)
 from climer.modals import ConfirmModal, NewSessionModal
+
+
+def test_format_clock_and_banner_helpers() -> None:
+    assert format_clock(0.0) == "00:00.00"
+    assert format_clock(14.38) == "00:14.38"
+    assert format_clock(65.09) == "01:05.09"
+    assert render_isometric_cube().plain
+    assert render_logo().plain
+    assert rainbow_border_line(40, top=True).plain.startswith("╭")
+    assert rainbow_border_line(40, top=False).plain.endswith("╯")
+    meta = render_header_metadata(
+        session_label="1. 3x3",
+        valid_solves=4,
+        total_solves=5,
+        version="0.2.0",
+    )
+    assert "1. 3x3" in meta.plain
+    assert "4/5" in meta.plain
 
 
 def test_compute_size_tier() -> None:
@@ -44,12 +68,14 @@ async def test_app_never_closes_across_window_sizes(
         await pilot.pause()
         assert app.is_running
         assert app.screen.has_class(expected_class)
+        assert str(app.query_one("#footer-right", Static).render()) == expected_class
         # Shrinking dynamically to extreme size must preserve timer & scramble.
         scramble = app.current_scramble
         await pilot.resize_terminal(20, 6)
         await pilot.pause()
         assert app.is_running
         assert app.screen.has_class("size-tiny")
+        assert str(app.query_one("#footer-right", Static).render()) == "size-tiny"
         assert app.current_scramble == scramble
 
 

@@ -6,13 +6,25 @@ import time
 from enum import Enum
 from pathlib import Path
 
+from rich.align import Align
+from rich.console import Console, RenderableType
+from rich.text import Text
 from textual import events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.timer import Timer
-from textual.widgets import DataTable, Digits, Footer, Static, Tab, Tabs
+from textual.widgets import DataTable, Digits, Static, Tab, Tabs
 
+from climer import __version__
+from climer.banner import (
+    apply_rainbow_lines,
+    rainbow_border_line,
+    render_header_metadata,
+    render_isometric_cube,
+    render_logo,
+    render_shortcuts_bar,
+)
 from climer.cube_view import render_cube_text
 from climer.db import Database, Session
 from climer.modals import ConfirmModal, NewSessionModal
@@ -39,8 +51,50 @@ def compute_size_tier(width: int, height: int) -> str:
     return "size-large"
 
 
+def format_clock(seconds: float) -> str:
+    """Format stopwatch elapsed time as ``MM:SS.cc`` for the giant clock."""
+    minutes, rem = divmod(max(0.0, seconds), 60.0)
+    return f"{int(minutes):02d}:{rem:05.2f}"
+
+
+class RainbowDigits(Digits):
+    """Textual ``Digits`` widget with horizontal rainbow gradient or state color."""
+
+    _CONSOLE = Console(width=200, color_system=None, highlight=False)
+
+    def __init__(self, value: str = "00:00.00", **kwargs: object) -> None:
+        super().__init__(value, **kwargs)
+        self._accent_color: str | None = None
+
+    def set_accent_color(self, color: str | None) -> None:
+        """Set solid override color (None enables rainbow gradient)."""
+        if self._accent_color != color:
+            self._accent_color = color
+            self.refresh()
+
+    def render(self) -> RenderableType:
+        base = super().render()
+        with self._CONSOLE.capture() as capture:
+            self._CONSOLE.print(base, end="")
+        raw_lines = capture.get().splitlines()
+        if not raw_lines:
+            return base
+        # Strip leading/trailing padding spaces added by Align before re-centering.
+        stripped = [line.rstrip() for line in raw_lines]
+        min_indent = min(
+            (len(line) - len(line.lstrip()) for line in stripped if line.strip()),
+            default=0,
+        )
+        trimmed = [line[min_indent:] for line in stripped]
+        if self._accent_color is None:
+            styled = apply_rainbow_lines(trimmed, start_hue=0.50, end_hue=0.86, bold=True)
+        else:
+            styled = Text("\n".join(trimmed), style=f"bold {self._accent_color}", no_wrap=True)
+        return Align(styled, align="center")
+
+
 class ClimerApp(App[None]):
-    """CLImer: responsive terminal twisty puzzle timer."""
+    """CLImer: responsive pure-black terminal twisty puzzle timer."""
 
     TITLE = "CLImer"
     CSS_PATH = "app.tcss"
@@ -68,6 +122,15 @@ class ClimerApp(App[None]):
 
     _SIZE_CLASSES = ("size-large", "size-medium", "size-small", "size-tiny")
     _STATE_CLASSES = ("-inspection", "-warning", "-plus-two", "-dnf", "-running")
+    _STATE_COLORS: dict[str | None, str | None] = {
+        None: None,
+        "-running": None,
+        "-inspection": "#3fb950",
+        "-warning": "#d29922",
+        "-plus-two": "#ffaf00",
+        "-dnf": "#ff5555",
+    }
+    _IDLE_STATUS = "IDLE / INSPECTION 15s • [Space] Iniciar/Parar • [Esc] Cancelar"
 
     def __init__(
         self,
@@ -93,42 +156,76 @@ class ClimerApp(App[None]):
         self.timer_state = TimerState.IDLE
         self._state_started_at = 0.0
         self._inspection_plus_two = False
-        self._last_display_text = "0.00"
+        self._last_display_text = "00:00.00"
         self._tick_timer: Timer | None = None
         self.current_scramble = generate_scramble(self.scramble_length)
         self._size_tier = "size-large"
         self._cube_visible_override: bool | None = None
 
+    def _idle_status_text(self) -> str:
+        if self.inspection_seconds > 0:
+            insp = int(self.inspection_seconds)
+            return f"IDLE / INSPECTION {insp}s • [Space] Iniciar/Parar • [Esc] Cancelar"
+        return "IDLE • [Space] Iniciar/Parar • [Esc] Cancelar"
+
     def compose(self) -> ComposeResult:
+        with Horizontal(id="hero-header"):
+            yield Static(render_isometric_cube(), id="hero-cube")
+            with Vertical(id="hero-title-block"):
+                yield Static(render_logo(), id="hero-logo")
+                yield Static("", id="hero-meta")
+
+        with Vertical(id="scramble-box"):
+            yield Static("", id="scramble-rule-top")
+            with Horizontal(id="scramble-body"):
+                with Vertical(id="scramble-text-col"):
+                    yield Static("SCRAMBLE:", id="scramble-label")
+                    yield Static(self.current_scramble, id="scramble-panel")
+                with Vertical(id="cube-panel"):
+                    yield Static("", id="cube-preview")
+            yield Static("", id="scramble-rule-bottom")
+
+        with Vertical(id="timer-area"):
+            yield RainbowDigits("00:00.00", id="timer-digits")
+            yield Static("00:00.00", id="timer-compact")
+            yield Static(Text(self._idle_status_text()), id="timer-status")
+
         with Vertical(id="session-bar"):
             yield Tabs(id="session-tabs")
             yield Static("", id="session-compact-label")
-        yield Static(self.current_scramble, id="scramble-panel")
-        with Vertical(id="timer-area"):
-            yield Digits("0.00", id="timer-digits")
-            yield Static("0.00", id="timer-compact")
-            yield Static("Espacio para iniciar", id="timer-status")
+
+        yield Static(render_shortcuts_bar(), id="shortcuts-bar")
         yield Static("", id="stats-strip")
+
         with Horizontal(id="workspace"):
-            with Vertical(id="history-panel"):
-                yield Static("Historial", id="history-title")
-                yield DataTable(id="history-table", cursor_type="row")
-            with Vertical(id="side-panel"):
+            with Vertical(id="stats-panel-box"):
                 yield Static("", id="stats-panel")
-                with Vertical(id="cube-panel"):
-                    yield Static("", id="cube-preview")
+            with Vertical(id="history-panel"):
+                yield DataTable(id="history-table", cursor_type="row")
+
         yield Static("Agranda la terminal", id="tiny-hint")
-        yield Footer()
+        with Horizontal(id="app-footer"):
+            yield Static("", id="footer-left")
+            yield Static("size-large", id="footer-right")
 
     async def on_mount(self) -> None:
+        self.query_one("#stats-panel-box").border_title = "SESSION STATS"
+        self.query_one("#history-panel").border_title = "RECENT SOLVES"
+
         table = self.query_one("#history-table", DataTable)
-        table.add_columns("#", "Tiempo", "ao5", "ao12")
+        table.add_columns("#", "Time", "Ao5", "Ao12")
+
         self._tick_timer = self.set_interval(1 / 60, self._on_tick, pause=True)
         self._apply_size_tier(self.size.width, self.size.height)
         await self._refresh_sessions()
         self._refresh_solves_and_stats()
         self._refresh_cube_preview()
-        self._set_timer_display("0.00", state_class=None, status="Espacio para iniciar")
+        self._refresh_scramble_borders()
+        self._set_timer_display(
+            "00:00.00",
+            state_class=None,
+            status=self._idle_status_text(),
+        )
 
     def on_unmount(self) -> None:
         if self._tick_timer is not None:
@@ -141,6 +238,8 @@ class ClimerApp(App[None]):
 
     def on_resize(self, event: events.Resize) -> None:
         self._apply_size_tier(event.size.width, event.size.height)
+        if self.is_mounted:
+            self._refresh_scramble_borders()
 
     def _apply_size_tier(self, width: int, height: int) -> None:
         new_tier = compute_size_tier(width, height)
@@ -148,6 +247,8 @@ class ClimerApp(App[None]):
         self._size_tier = new_tier
         for cls in self._SIZE_CLASSES:
             self.screen.set_class(cls == new_tier, cls)
+        if self.is_mounted:
+            self.query_one("#footer-right", Static).update(new_tier)
         self._sync_cube_visibility()
         if tier_changed and self.is_mounted:
             self._refresh_cube_preview()
@@ -161,6 +262,15 @@ class ClimerApp(App[None]):
         else:
             visible = self._size_tier in ("size-large", "size-medium")
         cube_panel.set_class(not visible, "-hidden")
+
+    def _refresh_scramble_borders(self) -> None:
+        if not self.is_mounted:
+            return
+        width = max(self.size.width - 2, 4)
+        self.query_one("#scramble-rule-top", Static).update(rainbow_border_line(width, top=True))
+        self.query_one("#scramble-rule-bottom", Static).update(
+            rainbow_border_line(width, top=False)
+        )
 
     # ------------------------------------------------------------------
     # Rendering helpers
@@ -177,24 +287,25 @@ class ClimerApp(App[None]):
         timer_area = self.query_one("#timer-area")
         for cls in self._STATE_CLASSES:
             timer_area.set_class(cls == state_class, cls)
-        self.query_one("#timer-digits", Digits).update(text)
-        self.query_one("#timer-compact", Static).update(text)
-        self.query_one("#timer-status", Static).update(status)
+        digits = self.query_one("#timer-digits", RainbowDigits)
+        digits.set_accent_color(self._STATE_COLORS.get(state_class))
+        digits.update(text)
+        self.query_one("#timer-compact", Static).update(Text(text))
+        self.query_one("#timer-status", Static).update(Text(status))
 
     def _format_stats_panel(self, stats: SessionStats) -> str:
+        valid = stats.count - stats.dnf_count
         return "\n".join(
             [
-                f"Tiempos: {stats.count}  (DNF: {stats.dnf_count})",
-                f"Mejor:   {format_time(stats.best)}",
-                f"Peor:    {format_time(stats.worst)}",
-                f"Media:   {format_time(stats.mean)}",
+                f"Solves: {valid}/{stats.count}",
+                f"DNF:    {stats.dnf_count}",
+                f"Best:   {format_time(stats.best)}",
+                f"Worst:  {format_time(stats.worst)}",
+                f"Mean:   {format_time(stats.mean)}",
+                f"Ao5:    {format_time(stats.current_ao5)}  (best: {format_time(stats.best_ao5)})",
                 (
-                    f"ao5:     {format_time(stats.current_ao5)}"
-                    f"  (mejor: {format_time(stats.best_ao5)})"
-                ),
-                (
-                    f"ao12:    {format_time(stats.current_ao12)}"
-                    f"  (mejor: {format_time(stats.best_ao12)})"
+                    f"Ao12:   {format_time(stats.current_ao12)}"
+                    f"  (best: {format_time(stats.best_ao12)})"
                 ),
             ]
         )
@@ -206,6 +317,22 @@ class ClimerApp(App[None]):
             f"ao5:{format_time(stats.current_ao5)}  "
             f"ao12:{format_time(stats.current_ao12)}  "
             f"avg:{format_time(stats.mean)}"
+        )
+
+    def _refresh_header_meta(self, stats: SessionStats) -> None:
+        session = self.db.get_session(self.current_session)
+        label = f"{session.number}. {session.name}" if session else str(self.current_session)
+        valid = stats.count - stats.dnf_count
+        self.query_one("#hero-meta", Static).update(
+            render_header_metadata(
+                session_label=label,
+                valid_solves=valid,
+                total_solves=stats.count,
+                version=__version__,
+            )
+        )
+        self.query_one("#footer-left", Static).update(
+            f"CLImer v{__version__} • {stats.count} solves"
         )
 
     async def _refresh_sessions(self) -> None:
@@ -232,19 +359,25 @@ class ClimerApp(App[None]):
         solves = self.db.get_solves(self.current_session, limit=100)
         for solve in solves:
             if solve.dnf:
-                time_str = "DNF"
+                time_cell = Text("DNF", style="bold #ff5555")
+            elif solve.plus_two:
+                time_cell = Text(
+                    format_time(solve.effective_time, plus_two=True),
+                    style="bold #ffaf00",
+                )
             else:
-                time_str = format_time(solve.effective_time, plus_two=solve.plus_two)
+                time_cell = Text(format_time(solve.effective_time), style="#e6edf3")
             table.add_row(
-                str(solve.number),
-                time_str,
-                format_time(solve.ao5),
-                format_time(solve.ao12),
+                Text(str(solve.number), style="#8b949e"),
+                time_cell,
+                Text(format_time(solve.ao5), style="#e6edf3"),
+                Text(format_time(solve.ao12), style="#e6edf3"),
             )
 
         stats = self.db.get_session_stats(self.current_session)
         self.query_one("#stats-panel", Static).update(self._format_stats_panel(stats))
         self.query_one("#stats-strip", Static).update(self._format_stats_strip(stats))
+        self._refresh_header_meta(stats)
 
     def _refresh_cube_preview(self) -> None:
         if not self.is_mounted:
@@ -271,7 +404,7 @@ class ClimerApp(App[None]):
         self._set_timer_display(
             f"{self.inspection_seconds:.1f}",
             state_class="-inspection",
-            status="Inspección — Espacio para iniciar · Esc para cancelar",
+            status="INSPECTION • [Space] Iniciar • [Esc] Cancelar",
         )
 
     def _start_running(self) -> None:
@@ -280,9 +413,9 @@ class ClimerApp(App[None]):
         if self._tick_timer is not None:
             self._tick_timer.resume()
         self._set_timer_display(
-            "0.00",
+            "00:00.00",
             state_class="-running",
-            status="Resolviendo — Espacio para detener · Esc para cancelar",
+            status="RUNNING • [Space] Detener • [Esc] Cancelar",
         )
 
     def _stop_tick(self) -> None:
@@ -300,7 +433,7 @@ class ClimerApp(App[None]):
                     self._set_timer_display(
                         text,
                         state_class=cls,
-                        status="Inspección — Espacio para iniciar · Esc para cancelar",
+                        status="INSPECTION • [Space] Iniciar • [Esc] Cancelar",
                     )
             elif elapsed < self.inspection_seconds + self.penalty_seconds:
                 self._inspection_plus_two = True
@@ -308,7 +441,7 @@ class ClimerApp(App[None]):
                     self._set_timer_display(
                         "+2",
                         state_class="-plus-two",
-                        status="Penalización +2 — ¡Inicia ya!",
+                        status="PENALTY +2 • ¡Inicia ya!",
                     )
             else:
                 self._stop_tick()
@@ -323,17 +456,17 @@ class ClimerApp(App[None]):
                 self._set_timer_display(
                     "DNF",
                     state_class="-dnf",
-                    status="Inspección agotada (DNF) — Espacio para continuar",
+                    status="Inspección agotada (DNF) • [Space] Continuar",
                 )
                 self._next_scramble()
                 self._refresh_solves_and_stats()
         elif self.timer_state is TimerState.RUNNING:
-            text = format_time(elapsed)
+            text = format_clock(elapsed)
             if text != self._last_display_text:
                 self._set_timer_display(
                     text,
                     state_class="-running",
-                    status="Resolviendo — Espacio para detener · Esc para cancelar",
+                    status="RUNNING • [Space] Detener • [Esc] Cancelar",
                 )
 
     def _timer_is_busy(self) -> bool:
@@ -351,11 +484,12 @@ class ClimerApp(App[None]):
         number = int(event.tab.id.removeprefix("session-"))
         if number == self.current_session:
             return
-        if self.db.get_session(number) is not None:
+        session = self.db.get_session(number)
+        if session is not None:
             self.current_session = number
-            session = self.db.get_session(number)
-            label = f"{session.number}. {session.name}" if session else str(number)
-            self.query_one("#session-compact-label", Static).update(f"Sesión {label}")
+            self.query_one("#session-compact-label", Static).update(
+                f"Sesión {session.number}. {session.name}"
+            )
             self._refresh_solves_and_stats()
 
     def action_toggle_timer(self) -> None:
@@ -381,10 +515,13 @@ class ClimerApp(App[None]):
                 scramble=self.current_scramble,
                 plus_two=plus_two,
             )
+            clock_text = format_clock(solve.effective_time or 0.0)
+            if solve.plus_two:
+                clock_text = f"{clock_text}+"
             self._set_timer_display(
-                format_time(solve.effective_time, plus_two=solve.plus_two),
+                clock_text,
                 state_class="-plus-two" if solve.plus_two else None,
-                status="Guardado — Espacio para siguiente tiempo",
+                status="Guardado • [Space] Siguiente tiempo",
             )
             self._next_scramble()
             self._refresh_solves_and_stats()
@@ -395,7 +532,11 @@ class ClimerApp(App[None]):
         self._stop_tick()
         self.timer_state = TimerState.IDLE
         self._inspection_plus_two = False
-        self._set_timer_display("0.00", state_class=None, status="Cancelado — Espacio para iniciar")
+        self._set_timer_display(
+            "00:00.00",
+            state_class=None,
+            status=f"Cancelado • {self._idle_status_text()}",
+        )
 
     def action_toggle_plus_two(self) -> None:
         if self._timer_is_busy():
@@ -407,8 +548,11 @@ class ClimerApp(App[None]):
         if updated.dnf:
             self._set_timer_display("DNF", state_class="-dnf", status="Último tiempo: DNF (+2)")
         else:
+            clock_text = format_clock(updated.effective_time or 0.0)
+            if updated.plus_two:
+                clock_text = f"{clock_text}+"
             self._set_timer_display(
-                format_time(updated.effective_time, plus_two=updated.plus_two),
+                clock_text,
                 state_class="-plus-two" if updated.plus_two else None,
                 status="+2 aplicado" if updated.plus_two else "+2 quitado",
             )
@@ -423,8 +567,11 @@ class ClimerApp(App[None]):
         if updated.dnf:
             self._set_timer_display("DNF", state_class="-dnf", status="Marcado como DNF")
         else:
+            clock_text = format_clock(updated.effective_time or 0.0)
+            if updated.plus_two:
+                clock_text = f"{clock_text}+"
             self._set_timer_display(
-                format_time(updated.effective_time, plus_two=updated.plus_two),
+                clock_text,
                 state_class="-plus-two" if updated.plus_two else None,
                 status="DNF quitado",
             )
@@ -435,9 +582,9 @@ class ClimerApp(App[None]):
         if self.db.remove_last_solve(self.current_session):
             self._refresh_solves_and_stats()
             self._set_timer_display(
-                "0.00",
+                "00:00.00",
                 state_class=None,
-                status="Último tiempo eliminado — Espacio para iniciar",
+                status=f"Último tiempo eliminado • {self._idle_status_text()}",
             )
 
     def action_toggle_cube(self) -> None:
@@ -491,7 +638,7 @@ class ClimerApp(App[None]):
             self.run_worker(self._refresh_sessions(), exclusive=True)
             self._refresh_solves_and_stats()
             self._set_timer_display(
-                "0.00",
+                "00:00.00",
                 state_class=None,
                 status=f"Sesión '{session.name}' eliminada",
             )

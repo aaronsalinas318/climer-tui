@@ -1,58 +1,127 @@
-/* CLImer responsive Textual styles */
+/* CLImer high-contrast pure-black TUI styles */
 
 Screen {
     layout: vertical;
-    background: $background;
-    color: $text;
+    background: #000000;
+    color: #e6edf3;
 }
 
-/* Session tabs bar */
-#session-bar {
-    height: auto;
-    min-height: 1;
-    width: 100%;
-    padding: 0 1;
-}
-
-#session-tabs {
-    width: 100%;
-    height: 3;
-}
-
-#session-compact-label {
-    display: none;
-    height: 1;
-    width: 100%;
-    text-align: center;
-    color: $text-muted;
-}
-
-/* Scramble banner */
-#scramble-panel {
+/* ======================================================================
+ * Top Hero Header (3D Rainbow Cube + timerCLI ASCII + metadata)
+ * ====================================================================== */
+#hero-header {
     width: 100%;
     height: auto;
     padding: 0 2;
-    margin: 0 1;
-    border: round $primary;
-    content-align: center middle;
-    text-align: center;
-    text-style: bold;
-}
-
-/* Timer display area */
-#timer-area {
-    width: 100%;
-    height: auto;
-    min-height: 3;
-    padding: 1 0;
+    margin-top: 0;
     align: center middle;
     content-align: center middle;
 }
 
-#timer-digits {
+#hero-cube {
     width: auto;
+    height: auto;
+    margin-right: 3;
+}
+
+#hero-title-block {
+    width: auto;
+    height: auto;
+    align: left middle;
+}
+
+#hero-logo {
+    width: auto;
+    height: auto;
+}
+
+#hero-meta {
+    width: auto;
+    height: auto;
+    margin-top: 0;
+}
+
+/* ======================================================================
+ * Scramble Box (rainbow top/bottom border + side borders + 2D ANSI cube)
+ * ====================================================================== */
+#scramble-box {
+    width: 100%;
+    height: auto;
+    margin: 0 1;
+    layout: vertical;
+}
+
+#scramble-rule-top,
+#scramble-rule-bottom {
+    width: 100%;
+    height: 1;
+}
+
+#scramble-body {
+    width: 100%;
+    height: auto;
+    min-height: 3;
+    border-left: solid #ff4d6d;
+    border-right: solid #00e5ff;
+    padding: 0 1;
+    align: left middle;
+    background: #000000;
+}
+
+#scramble-text-col {
+    width: 1fr;
+    height: auto;
+    align: left middle;
+    padding-left: 1;
+    padding-right: 2;
+}
+
+#scramble-label {
+    width: 100%;
+    color: #8b949e;
+    text-style: bold;
+}
+
+#scramble-panel {
+    width: 100%;
+    height: auto;
+    color: #f0f6fc;
+    text-style: bold;
+}
+
+#cube-panel {
+    width: auto;
+    height: auto;
+    align: center middle;
+    content-align: center middle;
+}
+
+#cube-preview {
+    width: auto;
+    height: auto;
+}
+
+#cube-panel.-hidden {
+    display: none;
+}
+
+/* ======================================================================
+ * Center Timer Area (giant rainbow Textual Digits)
+ * ====================================================================== */
+#timer-area {
+    width: 100%;
+    height: 1fr;
+    min-height: 4;
+    padding: 0;
+    align: center middle;
+    content-align: center middle;
+    background: #000000;
+}
+
+#timer-digits {
+    width: 100%;
     text-align: center;
-    color: $accent;
+    background: #000000;
 }
 
 #timer-compact {
@@ -60,46 +129,90 @@ Screen {
     width: 100%;
     text-align: center;
     text-style: bold;
-    color: $accent;
+    color: #00e5ff;
 }
 
 #timer-status {
     width: 100%;
+    height: 1;
     text-align: center;
-    color: $text-muted;
+    color: #8b949e;
+}
+
+/* Timer state colors (override rainbow during inspection / penalties) */
+#timer-area.-inspection #timer-compact,
+#timer-area.-inspection #timer-status {
+    color: #3fb950;
+}
+
+#timer-area.-warning #timer-compact,
+#timer-area.-warning #timer-status {
+    color: #d29922;
+    text-style: bold;
+}
+
+#timer-area.-plus-two #timer-compact,
+#timer-area.-plus-two #timer-status {
+    color: #ffaf00;
+    text-style: bold;
+}
+
+#timer-area.-dnf #timer-compact,
+#timer-area.-dnf #timer-status {
+    color: #ff5555;
+    text-style: bold;
+}
+
+/* ======================================================================
+ * Session Tabs & Cyan Shortcuts Bar
+ * ====================================================================== */
+#session-bar {
+    width: 100%;
+    height: auto;
+    padding: 0 1;
+    background: #000000;
+}
+
+#session-tabs {
+    width: 100%;
+    height: 1;
+    background: #000000;
+}
+
+#session-tabs Tab {
+    color: #8b949e;
+    background: #000000;
+    padding: 0 2;
     height: 1;
 }
 
-/* Timer state colors */
-#timer-area.-inspection #timer-digits,
-#timer-area.-inspection #timer-compact,
-#timer-area.-inspection #timer-status {
-    color: $success;
-}
-
-#timer-area.-warning #timer-digits,
-#timer-area.-warning #timer-compact,
-#timer-area.-warning #timer-status {
-    color: $warning;
-}
-
-#timer-area.-plus-two #timer-digits,
-#timer-area.-plus-two #timer-compact,
-#timer-area.-plus-two #timer-status {
-    color: $error;
+#session-tabs Tab.-active {
+    color: #000000;
+    background: #00e5ff;
     text-style: bold;
 }
 
-#timer-area.-dnf #timer-digits,
-#timer-area.-dnf #timer-compact,
-#timer-area.-dnf #timer-status {
-    color: $error;
-    text-style: bold;
+#session-tabs Underline {
+    display: none;
 }
 
-#timer-area.-running #timer-digits,
-#timer-area.-running #timer-compact {
-    color: $text;
+#session-compact-label {
+    display: none;
+    width: 100%;
+    height: 1;
+    text-align: center;
+    color: #00e5ff;
+}
+
+#shortcuts-bar {
+    width: 1fr;
+    height: 3;
+    margin: 0 1;
+    border: round #00e5ff;
+    content-align: center middle;
+    text-align: center;
+    color: #e6edf3;
+    background: #000000;
 }
 
 /* Stats strip (medium/small modes) */
@@ -108,70 +221,64 @@ Screen {
     width: 100%;
     height: 1;
     text-align: center;
-    color: $text-muted;
+    color: #8b949e;
     padding: 0 1;
 }
 
-/* Main workspace (large & medium modes) */
+/* ======================================================================
+ * Bottom Two-Column Panels (cyan rounded borders)
+ * ====================================================================== */
 #workspace {
     width: 100%;
-    height: 1fr;
+    height: 10;
+    min-height: 8;
     padding: 0 1;
     layout: horizontal;
+    background: #000000;
+}
+
+#stats-panel-box {
+    width: 1fr;
+    height: 100%;
+    border: round #00e5ff;
+    border-title-color: #00e5ff;
+    border-title-style: bold;
+    padding: 0 2;
+    background: #000000;
+}
+
+#stats-panel {
+    width: 100%;
+    height: 100%;
+    color: #e6edf3;
 }
 
 #history-panel {
     width: 1fr;
     height: 100%;
-    border: round $panel;
+    margin-left: 1;
+    border: round #00e5ff;
+    border-title-color: #00e5ff;
+    border-title-style: bold;
     padding: 0 1;
-}
-
-#history-title {
-    width: 100%;
-    height: 1;
-    text-style: bold;
-    color: $text-muted;
+    background: #000000;
 }
 
 #history-table {
     width: 100%;
-    height: 1fr;
-}
-
-#side-panel {
-    width: 42;
     height: 100%;
-    margin-left: 1;
-    layout: vertical;
+    background: #000000;
 }
 
-#stats-panel {
-    width: 100%;
-    height: auto;
-    border: round $panel;
-    padding: 0 1;
+#history-table > .datatable--header {
+    color: #00e5ff;
+    background: #000000;
+    text-style: bold;
 }
 
-#cube-panel {
-    width: 100%;
-    height: auto;
-    min-height: 11;
-    margin-top: 1;
-    border: round $panel;
-    align: center middle;
-    content-align: center middle;
-    padding: 0 1;
-}
-
-#cube-preview {
-    width: auto;
-    height: auto;
-    text-align: center;
-}
-
-#cube-panel.-hidden {
-    display: none;
+#history-table > .datatable--cursor {
+    color: #e6edf3;
+    background: #0d2630;
 }
 
 #tiny-hint {
@@ -179,7 +286,28 @@ Screen {
     width: 100%;
     height: 1;
     text-align: center;
-    color: $text-muted;
+    color: #8b949e;
+}
+
+/* Minimalist Footer */
+#app-footer {
+    width: 100%;
+    height: 1;
+    padding: 0 2;
+    background: #050505;
+    color: #8b949e;
+    layout: horizontal;
+}
+
+#footer-left {
+    width: 1fr;
+    color: #8b949e;
+}
+
+#footer-right {
+    width: auto;
+    color: #00e5ff;
+    text-align: right;
 }
 
 /* ======================================================================
@@ -187,11 +315,19 @@ Screen {
  * ====================================================================== */
 
 /* Medium (80-99 x 24-31) */
-Screen.size-medium #timer-area {
-    padding: 0;
+Screen.size-medium #hero-cube {
+    display: none;
 }
 
-Screen.size-medium #stats-panel {
+Screen.size-medium #hero-logo {
+    display: none;
+}
+
+Screen.size-medium #timer-area {
+    min-height: 4;
+}
+
+Screen.size-medium #stats-panel-box {
     display: none;
 }
 
@@ -199,37 +335,57 @@ Screen.size-medium #stats-strip {
     display: block;
 }
 
-Screen.size-medium #side-panel {
-    width: 30;
+Screen.size-medium #workspace {
+    height: 8;
+    min-height: 6;
 }
 
-Screen.size-medium #cube-panel {
-    margin-top: 0;
-    height: 100%;
+Screen.size-medium #history-panel {
+    margin-left: 0;
 }
 
 /* Small (40-79 x 14-23) */
-Screen.size-small #session-tabs {
+Screen.size-small #hero-header,
+Screen.size-small #scramble-rule-top,
+Screen.size-small #scramble-rule-bottom,
+Screen.size-small #session-tabs,
+Screen.size-small #shortcuts-bar,
+Screen.size-small #workspace,
+Screen.size-small #timer-digits {
     display: none;
+}
+
+Screen.size-small #scramble-box {
+    margin: 0;
+}
+
+Screen.size-small #scramble-body {
+    border: none;
+    padding: 0 1;
+    layout: vertical;
+    align: center middle;
+}
+
+Screen.size-small #scramble-text-col {
+    padding-right: 0;
+}
+
+Screen.size-small #scramble-label {
+    display: none;
+}
+
+Screen.size-small #scramble-panel {
+    text-align: center;
 }
 
 Screen.size-small #session-compact-label {
     display: block;
 }
 
-Screen.size-small #scramble-panel {
-    border: none;
-    margin: 0;
-    padding: 0 1;
-}
-
 Screen.size-small #timer-area {
-    padding: 0;
     height: 1fr;
-}
-
-Screen.size-small #timer-digits {
-    display: none;
+    padding: 0;
+    min-height: 2;
 }
 
 Screen.size-small #timer-compact {
@@ -240,46 +396,23 @@ Screen.size-small #stats-strip {
     display: block;
 }
 
-Screen.size-small #workspace {
-    height: auto;
-}
-
-Screen.size-small #history-panel {
-    display: none;
-}
-
-Screen.size-small #side-panel {
-    width: 100%;
-    height: auto;
-    margin-left: 0;
-    align: center middle;
-}
-
-Screen.size-small #stats-panel {
-    display: none;
-}
-
-Screen.size-small #cube-panel {
-    width: auto;
-    min-height: 0;
-    margin-top: 0;
-    border: none;
-}
-
 /* Tiny (< 40 cols or < 14 rows) */
+Screen.size-tiny #hero-header,
+Screen.size-tiny #scramble-box,
 Screen.size-tiny #session-bar,
-Screen.size-tiny #scramble-panel,
+Screen.size-tiny #shortcuts-bar,
 Screen.size-tiny #stats-strip,
 Screen.size-tiny #workspace,
 Screen.size-tiny #timer-digits,
 Screen.size-tiny #timer-status,
-Screen.size-tiny Footer {
+Screen.size-tiny #app-footer {
     display: none;
 }
 
 Screen.size-tiny #timer-area {
     height: 1fr;
     padding: 0;
+    min-height: 1;
 }
 
 Screen.size-tiny #timer-compact {
@@ -301,12 +434,13 @@ ConfirmModal {
     max-width: 90%;
     height: auto;
     padding: 1 2;
-    border: thick $primary;
-    background: $surface;
+    border: round #00e5ff;
+    background: #0a0a0a;
 }
 
 #modal-title {
     width: 100%;
+    color: #00e5ff;
     text-style: bold;
     text-align: center;
     margin-bottom: 1;
@@ -319,9 +453,8 @@ ConfirmModal {
 }
 
 #modal-error {
-    color: $error;
+    color: #ff5555;
     height: 1;
-    margin-top: 0;
 }
 
 #modal-buttons {
