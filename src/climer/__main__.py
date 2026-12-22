@@ -2,12 +2,7 @@
 
 from __future__ import annotations
 
-from climer.app import ClimerApp
-
-
-def main() -> None:
-    ClimerApp().run()
-
+from climer.cli import main
 
 if __name__ == "__main__":
     main()

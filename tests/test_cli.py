@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -68,6 +70,18 @@ def test_version_flag_prints_version(capsys: pytest.CaptureFixture[str]) -> None
         parse_args(["--version"])
     assert exc_info.value.code == 0
     assert __version__ in capsys.readouterr().out
+
+
+def test_python_module_entry_point_runs_cli() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "climer", "--version"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    assert result.returncode == 0
+    assert __version__ in result.stdout
 
 
 def test_main_launches_app_with_options(monkeypatch: pytest.MonkeyPatch) -> None:
