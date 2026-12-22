@@ -30,7 +30,9 @@ def test_format_clock_and_banner_helpers() -> None:
     assert render_ascii_cube().plain
     logo_lines = render_logo().plain.splitlines()
     assert len(logo_lines) == 5
-    assert all(line == line.rstrip() or line for line in logo_lines)
+    assert all(len(line) == 35 for line in logo_lines)
+    assert logo_lines[0].endswith("█████")
+    assert logo_lines[2].endswith("█████")
     assert rainbow_border_line(40, top=True).plain.startswith("╭")
     assert rainbow_border_line(40, top=False).plain.endswith("╯")
     meta = render_header_metadata(valid_solves=4, total_solves=5)

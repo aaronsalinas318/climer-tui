@@ -12,7 +12,7 @@ Screen {
 #hero-header {
     width: 100%;
     height: auto;
-    padding: 0 2;
+    padding: 1 2 0 2;
     margin-top: 0;
     align: center middle;
     content-align: center middle;

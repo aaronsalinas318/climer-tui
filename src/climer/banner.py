@@ -8,10 +8,10 @@ from rich.text import Text
 
 # Crisp 5-line block wordmark spelling "CLIMER" (the repository brand).
 LOGO_LINES: tuple[str, ...] = (
-    " ███  █     █████ █   █ █████ ████ ",
+    " ███  █     █████ █   █ █████ █████",
     "█   █ █       █   ██ ██ █     █   █",
-    "█     █       █   █ █ █ ████  ████ ",
-    "█   █ █       █   █   █ █     █ █  ",
+    "█     █       █   █ █ █ ████  █████",
+    "█   █ █       █   █   █ █     █  █ ",
     " ███  █████ █████ █   █ █████ █  █ ",
 )
 
