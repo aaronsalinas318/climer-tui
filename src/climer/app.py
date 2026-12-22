@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from enum import Enum
 from pathlib import Path
@@ -17,11 +18,11 @@ from textual.timer import Timer
 from textual.widgets import DataTable, Digits, Static, Tab, Tabs
 
 from climer import __version__
+from climer.ascii_cube import INITIAL_YAW, ROTATION_SPEED, render_ascii_cube
 from climer.banner import (
     apply_rainbow_lines,
     rainbow_border_line,
     render_header_metadata,
-    render_isometric_cube,
     render_logo,
     render_shortcuts_bar,
 )
@@ -139,6 +140,7 @@ class ClimerApp(App[None]):
         "-dnf": "#ff5555",
     }
     _IDLE_STATUS = "IDLE / INSPECTION 15s • [Space] Iniciar/Parar • [Esc] Cancelar"
+    _HERO_CUBE_FRAME_INTERVAL = 0.09
 
     def __init__(
         self,
@@ -170,6 +172,8 @@ class ClimerApp(App[None]):
         self._ready_starts_inspection = False
         self._last_display_text = "00:00.00"
         self._tick_timer: Timer | None = None
+        self._hero_cube_yaw = INITIAL_YAW
+        self._hero_cube_timer: Timer | None = None
         self.current_scramble = generate_scramble(self.scramble_length)
         self._size_tier = "size-large"
         self._cube_visible_override: bool | None = None
@@ -190,7 +194,7 @@ class ClimerApp(App[None]):
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="hero-header"):
-            yield Static(render_isometric_cube(), id="hero-cube")
+            yield Static(render_ascii_cube(self._hero_cube_yaw), id="hero-cube")
             with Vertical(id="hero-title-block"):
                 yield Static(render_logo(), id="hero-logo")
                 yield Static("", id="hero-meta")
@@ -236,6 +240,11 @@ class ClimerApp(App[None]):
         table.add_columns("#", "Time", "Ao5", "Ao12")
 
         self._tick_timer = self.set_interval(1 / 60, self._on_tick, pause=True)
+        self._hero_cube_timer = self.set_interval(
+            self._HERO_CUBE_FRAME_INTERVAL,
+            self._on_hero_cube_tick,
+            pause=True,
+        )
         self._apply_size_tier(self.size.width, self.size.height)
         await self._refresh_sessions()
         self._refresh_solves_and_stats()
@@ -251,6 +260,8 @@ class ClimerApp(App[None]):
         self._cancel_pending_release()
         if self._tick_timer is not None:
             self._tick_timer.stop()
+        if self._hero_cube_timer is not None:
+            self._hero_cube_timer.stop()
         self.db.close()
 
     # ------------------------------------------------------------------
@@ -271,6 +282,7 @@ class ClimerApp(App[None]):
         if self.is_mounted:
             self.query_one("#footer-right", Static).update(new_tier)
         self._sync_cube_visibility()
+        self._sync_hero_cube_animation()
         if tier_changed and self.is_mounted:
             self._refresh_cube_preview()
 
@@ -283,6 +295,21 @@ class ClimerApp(App[None]):
         else:
             visible = self._size_tier in ("size-large", "size-medium")
         cube_panel.set_class(not visible, "-hidden")
+
+    def _sync_hero_cube_animation(self) -> None:
+        if self._hero_cube_timer is None:
+            return
+        if self._size_tier == "size-large":
+            self._hero_cube_timer.resume()
+        else:
+            self._hero_cube_timer.pause()
+
+    def _on_hero_cube_tick(self) -> None:
+        if not self.is_mounted or self._size_tier != "size-large":
+            return
+        step = ROTATION_SPEED * self._HERO_CUBE_FRAME_INTERVAL
+        self._hero_cube_yaw = (self._hero_cube_yaw + step) % math.tau
+        self.query_one("#hero-cube", Static).update(render_ascii_cube(self._hero_cube_yaw))
 
     def _refresh_scramble_borders(self) -> None:
         if not self.is_mounted:

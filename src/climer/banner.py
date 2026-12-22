@@ -1,21 +1,10 @@
-"""Rainbow ASCII/Unicode banner, isometric 3D cube, and gradient helpers."""
+"""Rainbow ASCII/Unicode banner and gradient helpers."""
 
 from __future__ import annotations
 
 import colorsys
 
 from rich.text import Text
-
-# Crisp 3D isometric Rubik's cube using standard box-drawing diagonals (7 lines).
-ISOMETRIC_CUBE_LINES: tuple[str, ...] = (
-    "       ╱‾‾‾╲      ",
-    "     ╱╱  ╱╲  ╲    ",
-    "   ╱╱  ╱    ╲  ╲  ",
-    "   │╲  ╲    ╱  │  ",
-    "   │  ╲  ╲╱  ╱ │  ",
-    "    ╲  ╲____╱ ╱   ",
-    "      ╲______╱    ",
-)
 
 # Clean crisp 4-line block font spelling "timerCLI".
 LOGO_LINES: tuple[str, ...] = (
@@ -64,26 +53,6 @@ def rainbow_border_line(width: int, *, top: bool) -> Text:
     left_ch, right_ch = ("╭", "╮") if top else ("╰", "╯")
     line = f"{left_ch}{'─' * inner}{right_ch}"
     return apply_rainbow_lines([line], start_hue=0.98, end_hue=0.52, bold=False)
-
-
-def render_isometric_cube() -> Text:
-    """Render the glowing diagonal rainbow isometric 3D Rubik's cube art."""
-    height = len(ISOMETRIC_CUBE_LINES)
-    width = max(len(line) for line in ISOMETRIC_CUBE_LINES)
-    denom = max(width + height - 2, 1)
-    result = Text(no_wrap=True)
-
-    for row_idx, line in enumerate(ISOMETRIC_CUBE_LINES):
-        if row_idx > 0:
-            result.append("\n")
-        for col_idx, ch in enumerate(line):
-            if ch == " ":
-                result.append(ch)
-            else:
-                t = (col_idx + row_idx) / denom
-                color = _hsv_hex(0.50 - 0.65 * t, saturation=0.9, value=1.0)
-                result.append(ch, style=f"bold {color}")
-    return result
 
 
 def render_logo() -> Text:

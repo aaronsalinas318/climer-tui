@@ -14,10 +14,10 @@ from climer.app import (
     compute_size_tier,
     format_clock,
 )
+from climer.ascii_cube import render_ascii_cube
 from climer.banner import (
     rainbow_border_line,
     render_header_metadata,
-    render_isometric_cube,
     render_logo,
 )
 from climer.modals import ConfirmModal, NewSessionModal
@@ -27,7 +27,7 @@ def test_format_clock_and_banner_helpers() -> None:
     assert format_clock(0.0) == "00:00.00"
     assert format_clock(14.38) == "00:14.38"
     assert format_clock(65.09) == "01:05.09"
-    assert render_isometric_cube().plain
+    assert render_ascii_cube().plain
     assert render_logo().plain
     assert rainbow_border_line(40, top=True).plain.startswith("╭")
     assert rainbow_border_line(40, top=False).plain.endswith("╯")
@@ -179,6 +179,33 @@ async def test_inspection_and_escape_cancel(tmp_path: Path) -> None:
         await pilot.press("escape")
         assert app.timer_state is TimerState.IDLE
         assert app.db.get_solves(1) == []
+
+
+async def test_hero_ascii_cube_animates_only_when_large(tmp_path: Path) -> None:
+    db_file = tmp_path / "test.db"
+    app = ClimerApp(db_path=db_file, inspection_seconds=0)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        assert app.screen.has_class("size-medium")
+        hero_cube = app.query_one("#hero-cube", Static)
+        initial_plain = hero_cube.render().plain
+        assert any(0x2801 <= ord(char) <= 0x28FF for char in initial_plain)
+        frozen_yaw = app._hero_cube_yaw
+        await pilot.pause(0.25)
+        assert app._hero_cube_yaw == frozen_yaw
+        assert hero_cube.render().plain == initial_plain
+
+        await pilot.resize_terminal(120, 40)
+        await pilot.pause(0.25)
+        assert app.screen.has_class("size-large")
+        assert app._hero_cube_yaw != frozen_yaw
+        assert hero_cube.render().plain != initial_plain
+
+        await pilot.resize_terminal(50, 16)
+        await pilot.pause()
+        paused_yaw = app._hero_cube_yaw
+        await pilot.pause(0.25)
+        assert app._hero_cube_yaw == paused_yaw
 
 
 async def test_toggle_cube_preview(tmp_path: Path) -> None:
