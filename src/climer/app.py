@@ -29,6 +29,7 @@ from climer.cube_view import render_cube_text
 from climer.db import Database, Session
 from climer.modals import ConfirmModal, NewSessionModal
 from climer.scramble import generate_scramble
+from climer.scramble_view import render_scramble_art
 from climer.stats import SessionStats, format_time
 
 
@@ -249,6 +250,7 @@ class ClimerApp(App[None]):
         self._refresh_solves_and_stats()
         self._refresh_cube_preview()
         self._refresh_scramble_borders()
+        self._refresh_scramble_display()
         self._set_timer_display(
             "00:00.00",
             state_class=None,
@@ -271,6 +273,7 @@ class ClimerApp(App[None]):
         self._apply_size_tier(event.size.width, event.size.height)
         if self.is_mounted:
             self._refresh_scramble_borders()
+            self._refresh_scramble_display(event.size.width)
 
     def _apply_size_tier(self, width: int, height: int) -> None:
         new_tier = compute_size_tier(width, height)
@@ -429,9 +432,26 @@ class ClimerApp(App[None]):
         preview = render_cube_text(self.current_scramble, compact=compact)
         self.query_one("#cube-preview", Static).update(preview)
 
+    def _refresh_scramble_display(self, screen_width: int | None = None) -> None:
+        if not self.is_mounted:
+            return
+        panel = self.query_one("#scramble-panel", Static)
+        box = self.query_one("#scramble-box")
+        art = None
+        if self._size_tier == "size-large":
+            current_width = self.size.width if screen_width is None else screen_width
+            art = render_scramble_art(self.current_scramble, max(current_width - 50, 8))
+        if art is not None:
+            panel.update(art)
+            line_count = len(art.plain.splitlines())
+            box.set_class(line_count >= 9, "-scramble-no-label")
+        else:
+            panel.update(self.current_scramble)
+            box.set_class(False, "-scramble-no-label")
+
     def _next_scramble(self) -> None:
         self.current_scramble = generate_scramble(self.scramble_length)
-        self.query_one("#scramble-panel", Static).update(self.current_scramble)
+        self._refresh_scramble_display()
         self._refresh_cube_preview()
 
     # ------------------------------------------------------------------
