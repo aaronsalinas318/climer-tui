@@ -28,17 +28,17 @@ def test_format_clock_and_banner_helpers() -> None:
     assert format_clock(14.38) == "00:14.38"
     assert format_clock(65.09) == "01:05.09"
     assert render_ascii_cube().plain
-    assert render_logo().plain
+    logo_lines = render_logo().plain.splitlines()
+    assert len(logo_lines) == 5
+    assert all(line == line.rstrip() or line for line in logo_lines)
     assert rainbow_border_line(40, top=True).plain.startswith("╭")
     assert rainbow_border_line(40, top=False).plain.endswith("╯")
-    meta = render_header_metadata(
-        session_label="1. 3x3",
-        valid_solves=4,
-        total_solves=5,
-        version="0.2.0",
-    )
-    assert "1. 3x3" in meta.plain
-    assert "4/5" in meta.plain
+    meta = render_header_metadata(valid_solves=4, total_solves=5)
+    assert "3×3×3" in meta.plain
+    assert "Solves 4/5" in meta.plain
+    assert "Session" not in meta.plain
+    assert "Textual" not in meta.plain
+    assert "0.2.0" not in meta.plain
 
 
 def test_compute_size_tier() -> None:

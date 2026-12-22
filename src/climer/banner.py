@@ -6,12 +6,13 @@ import colorsys
 
 from rich.text import Text
 
-# Clean crisp 4-line block font spelling "timerCLI".
+# Crisp 5-line block wordmark spelling "CLIMER" (the repository brand).
 LOGO_LINES: tuple[str, ...] = (
-    "▀█▀ █ █▄ ▄█ █▀▀ █▀▄  ▄▀▀ █   ▀█▀",
-    " █  █ █ ▀ █ █▀▀ █▀▄ █    █    █ ",
-    " █  █ █   █ █   █▀▄ █    █    █ ",
-    " ▀  ▀ ▀   ▀ ▀▀▀ ▀ ▀  ▀▀▀ ▀▀▀ ▀▀▀",
+    " ███  █     █████ █   █ █████ ████ ",
+    "█   █ █       █   ██ ██ █     █   █",
+    "█     █       █   █ █ █ ████  ████ ",
+    "█   █ █       █   █   █ █     █ █  ",
+    " ███  █████ █████ █   █ █████ █  █ ",
 )
 
 
@@ -56,8 +57,8 @@ def rainbow_border_line(width: int, *, top: bool) -> Text:
 
 
 def render_logo() -> Text:
-    """Render the rainbow block ASCII title ``timerCLI``."""
-    return apply_rainbow_lines(LOGO_LINES, start_hue=0.0, end_hue=0.82, bold=True)
+    """Render the rainbow block ASCII title ``CLIMER``."""
+    return apply_rainbow_lines(LOGO_LINES, start_hue=0.50, end_hue=1.20, bold=True)
 
 
 def render_shortcuts_bar() -> Text:
@@ -80,22 +81,12 @@ def render_shortcuts_bar() -> Text:
     return bar
 
 
-def render_header_metadata(
-    *,
-    session_label: str,
-    valid_solves: int,
-    total_solves: int,
-    version: str,
-) -> Text:
-    """Render subtitle and live session metadata beneath the logo."""
+def render_header_metadata(*, valid_solves: int, total_solves: int) -> Text:
+    """Render the compact cube type and solve counter beneath the logo."""
     meta = Text()
-    meta.append(f"CLImer v{version}", style="bold #e6edf3")
-    meta.append("  •  ", style="#6e7681")
-    meta.append("Textual TUI\n", style="#00e5ff")
-    meta.append("Session: ", style="#8b949e")
-    meta.append(session_label, style="bold #00e5ff")
-    meta.append("  |  ", style="#6e7681")
-    meta.append("3x3x3", style="#e6edf3")
-    meta.append("  |  ", style="#6e7681")
-    meta.append(f"Solves: {valid_solves}/{total_solves}", style="#e6edf3")
+    meta.append("◆ ", style="#00e5ff")
+    meta.append("3×3×3", style="bold #f0f6fc")
+    meta.append("   ·   ", style="#6e7681")
+    meta.append("Solves ", style="#8b949e")
+    meta.append(f"{valid_solves}/{total_solves}", style="bold #00e5ff")
     return meta

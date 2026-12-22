@@ -17,7 +17,6 @@ from textual.containers import Horizontal, Vertical
 from textual.timer import Timer
 from textual.widgets import DataTable, Digits, Static, Tab, Tabs
 
-from climer import __version__
 from climer.ascii_cube import INITIAL_YAW, ROTATION_SPEED, render_ascii_cube
 from climer.banner import (
     apply_rainbow_lines,
@@ -368,19 +367,15 @@ class ClimerApp(App[None]):
         )
 
     def _refresh_header_meta(self, stats: SessionStats) -> None:
-        session = self.db.get_session(self.current_session)
-        label = f"{session.number}. {session.name}" if session else str(self.current_session)
         valid = stats.count - stats.dnf_count
         self.query_one("#hero-meta", Static).update(
             render_header_metadata(
-                session_label=label,
                 valid_solves=valid,
                 total_solves=stats.count,
-                version=__version__,
             )
         )
         self.query_one("#footer-left", Static).update(
-            f"CLImer v{__version__} • {stats.count} solves"
+            f"CLImer • {stats.count} solves"
         )
 
     async def _refresh_sessions(self) -> None:
