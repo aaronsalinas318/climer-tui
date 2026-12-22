@@ -1,0 +1,144 @@
+"""Async UI tests for ClimerApp using Textual's Pilot."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from textual.widgets import DataTable, Input, Static
+
+from climer.app import ClimerApp, TimerState, compute_size_tier
+from climer.modals import ConfirmModal, NewSessionModal
+
+
+def test_compute_size_tier() -> None:
+    assert compute_size_tier(120, 40) == "size-large"
+    assert compute_size_tier(100, 32) == "size-large"
+    assert compute_size_tier(90, 28) == "size-medium"
+    assert compute_size_tier(80, 24) == "size-medium"
+    assert compute_size_tier(60, 20) == "size-small"
+    assert compute_size_tier(40, 14) == "size-small"
+    assert compute_size_tier(39, 20) == "size-tiny"
+    assert compute_size_tier(80, 10) == "size-tiny"
+    assert compute_size_tier(20, 6) == "size-tiny"
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "expected_class"),
+    [
+        (120, 40, "size-large"),
+        (80, 24, "size-medium"),
+        (50, 16, "size-small"),
+        (20, 6, "size-tiny"),
+    ],
+)
+async def test_app_never_closes_across_window_sizes(
+    tmp_path: Path,
+    width: int,
+    height: int,
+    expected_class: str,
+) -> None:
+    db_file = tmp_path / "test.db"
+    app = ClimerApp(db_path=db_file, inspection_seconds=0)
+    async with app.run_test(size=(width, height)) as pilot:
+        await pilot.pause()
+        assert app.is_running
+        assert app.screen.has_class(expected_class)
+        # Shrinking dynamically to extreme size must preserve timer & scramble.
+        scramble = app.current_scramble
+        await pilot.resize_terminal(20, 6)
+        await pilot.pause()
+        assert app.is_running
+        assert app.screen.has_class("size-tiny")
+        assert app.current_scramble == scramble
+
+
+async def test_timer_flow_and_penalties(tmp_path: Path) -> None:
+    db_file = tmp_path / "test.db"
+    app = ClimerApp(db_path=db_file, inspection_seconds=0)
+    async with app.run_test(size=(120, 40)) as pilot:
+        assert app.timer_state is TimerState.IDLE
+        initial_scramble = app.current_scramble
+
+        # Start and stop timer via space.
+        await pilot.press("space")
+        assert app.timer_state is TimerState.RUNNING
+        await pilot.pause(0.05)
+        await pilot.press("space")
+        assert app.timer_state is TimerState.IDLE
+        assert app.current_scramble != initial_scramble
+
+        solves = app.db.get_solves(1)
+        assert len(solves) == 1
+        table = app.query_one("#history-table", DataTable)
+        assert table.row_count == 1
+
+        # Toggle +2.
+        await pilot.press("p")
+        assert app.db.get_solves(1)[0].plus_two is True
+
+        # Toggle DNF on and off.
+        await pilot.press("d")
+        assert app.db.get_solves(1)[0].dnf is True
+        await pilot.press("d")
+        assert app.db.get_solves(1)[0].dnf is False
+
+        # Remove last solve.
+        await pilot.press("r")
+        assert app.db.get_solves(1) == []
+        assert table.row_count == 0
+
+
+async def test_inspection_and_escape_cancel(tmp_path: Path) -> None:
+    db_file = tmp_path / "test.db"
+    app = ClimerApp(db_path=db_file, inspection_seconds=15)
+    async with app.run_test(size=(100, 32)) as pilot:
+        await pilot.press("space")
+        assert app.timer_state is TimerState.INSPECTION
+        await pilot.press("escape")
+        assert app.timer_state is TimerState.IDLE
+        assert app.db.get_solves(1) == []
+
+
+async def test_toggle_cube_preview(tmp_path: Path) -> None:
+    db_file = tmp_path / "test.db"
+    app = ClimerApp(db_path=db_file, inspection_seconds=0)
+    async with app.run_test(size=(120, 40)) as pilot:
+        cube_panel = app.query_one("#cube-panel")
+        cube_preview = app.query_one("#cube-preview", Static)
+        assert not cube_panel.has_class("-hidden")
+        assert cube_preview.render()
+
+        await pilot.press("c")
+        assert cube_panel.has_class("-hidden")
+        await pilot.press("c")
+        assert not cube_panel.has_class("-hidden")
+
+
+async def test_create_and_delete_session_modals(tmp_path: Path) -> None:
+    db_file = tmp_path / "test.db"
+    app = ClimerApp(db_path=db_file, inspection_seconds=0)
+    async with app.run_test(size=(120, 40)) as pilot:
+        # Open new session modal with 'n'.
+        await pilot.press("n")
+        await pilot.pause()
+        assert isinstance(app.screen, NewSessionModal)
+
+        inp = app.screen.query_one("#session-name-input", Input)
+        inp.value = "OH"
+        await pilot.press("enter")
+        await pilot.pause()
+
+        assert len(app.db.get_sessions()) == 2
+        assert app.current_session == 2
+
+        # Delete current session via confirmation modal.
+        await pilot.press("e")
+        await pilot.pause()
+        assert isinstance(app.screen, ConfirmModal)
+        await pilot.press("y")
+        await pilot.pause()
+
+        sessions = app.db.get_sessions()
+        assert [s.number for s in sessions] == [1]
+        assert app.current_session == 1
