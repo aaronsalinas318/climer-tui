@@ -75,6 +75,10 @@ Los tiempos se guardan en una base SQLite (`times.db`) dentro del directorio de 
 
 Si existe una base antigua en `resources/times.db` y aún no hay una en el destino, CLImer la copia y migra automáticamente en el primer arranque. Usa `--db-path` si prefieres indicar otra ubicación.
 
+## Publicación y distribución
+
+Consulta [docs/publicacion.md](docs/publicacion.md) para la guía completa de publicación: PyPI (`uv tool` / `pipx`), AUR/Arch Linux, Ubuntu/Debian (`.deb` y PPA), RPM/COPR, openSUSE OBS, Alpine, Nix y Homebrew.
+
 ## Desarrollo
 
 ```bash
